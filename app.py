@@ -1,137 +1,70 @@
-
 import streamlit as st
 import pandas as pd
 import joblib
 
-# Page Configuration
-st.set_page_config(
-    page_title="Student Performance Prediction",
-    page_icon="📚",
-    layout="centered"
-)
-
-# Load Model
 model = joblib.load("student_model.pkl")
+encoder = joblib.load("label_encoder.pkl")
 
-# Title
-st.markdown("""
-<h1 style='text-align:center;'>
-Student Performance Prediction
-</h1>
-""", unsafe_allow_html=True)
+st.title("📚 Student Performance Prediction")
 
-# Description
-st.markdown("""
-<div style='text-align:center; font-size:14px; margin-bottom:30px;'>
-Predict whether a student will Pass or Fail based on Attendance, Study Hours, Assignment Score and Internal Marks.
-</div>
-""", unsafe_allow_html=True)
-
-# Input Fields
-attendance = st.text_input(
-    "Attendance Percentage",
-    placeholder="Enter attendance percentage"
+attendance = st.number_input(
+    "Attendance (%)",
+    0.0,
+    100.0
 )
 
-study_hours = st.text_input(
-    "Weekly Study Hours",
-    placeholder="Enter weekly study hours"
+study_hours = st.number_input(
+    "Study Hours Per Week",
+    0.0,
+    50.0
 )
 
-assignment_score = st.text_input(
+assignment = st.number_input(
     "Assignment Score",
-    placeholder="Enter assignment score (0-10)"
+    0.0,
+    100.0
 )
 
-internal_marks = st.text_input(
-    "Internal Marks",
-    placeholder="Enter internal marks (0-40)"
+midterm = st.number_input(
+    "Midterm Score",
+    0.0,
+    100.0
 )
 
-# Center Predict Button
-col1, col2, col3 = st.columns([1, 1, 1])
+if st.button("Predict"):
 
-with col2:
-    predict_clicked = st.button("Predict", use_container_width=True)
+    student = pd.DataFrame(
+        [[
+            attendance,
+            study_hours,
+            assignment,
+            midterm
+        ]],
+        columns=[
+            "Attendance (%)",
+            "Study_Hours_per_Week",
+            "Assignments_Avg",
+            "Midterm_Score"
+        ]
+    )
 
-# Prediction
-if predict_clicked:
+    prediction = model.predict(student)
 
-    if (
-        attendance == "" or
-        study_hours == "" or
-        assignment_score == "" or
-        internal_marks == ""
-    ):
-        st.warning("Please fill all fields.")
-    else:
+    probability = model.predict_proba(student)
 
-        attendance = float(attendance)
-        study_hours = float(study_hours)
-        assignment_score = float(assignment_score)
-        internal_marks = float(internal_marks)
+    result = encoder.inverse_transform(prediction)[0]
 
-        student = pd.DataFrame({
-            'attendance_percentage': [attendance],
-            'weekly_study_hours': [study_hours],
-            'assignment_score': [assignment_score],
-            'internal_marks': [internal_marks]
-        })
+    fail_prob = probability[0][0] * 100
+    pass_prob = probability[0][1] * 100
 
-        prediction = model.predict(student)[0]
-        probability = model.predict_proba(student)
+    st.success(f"Prediction: {result}")
 
-        confidence = probability[0].max() * 100
+    st.write(
+        f"Pass Probability: {pass_prob:.2f}%"
+    )
 
-        st.markdown("<br>", unsafe_allow_html=True)
+    st.write(
+        f"Fail Probability: {fail_prob:.2f}%"
+    )
 
-        if prediction == "Pass":
-
-            st.markdown(
-                f"""
-                <div style="
-                    text-align:center;
-                    padding:10px;
-                    border-radius:10px;
-                    font-size:18px;
-                    font-weight:bold;">
-                    PASS ✅
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-            st.markdown(
-                f"""
-                <h6 style='text-align:center;'>
-                Probability to Pass {confidence:.2f}%
-                </h6>
-                """,
-                unsafe_allow_html=True
-            )
-
-        else:
-
-            st.markdown(
-                f"""
-                <div style="
-                    text-align:center;
-                    padding:10px;
-                    border-radius:10px;
-                    font-size:18px;
-                    font-weight:bold;">
-                    FAIL ❌
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-            st.markdown(
-                f"""
-                <h6 style='text-align:center;'>
-                Probability to Fail {confidence:.2f}%
-                </h6>
-                """,
-                unsafe_allow_html=True
-            )
-
+    st.progress(int(pass_prob))
